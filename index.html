@@ -75,7 +75,11 @@ function ambilLokasi() {
     function() {
       hasil.textContent = "Izin lokasi ditolak atau lokasi gagal diperoleh.";
     },
-    {enableHighAccuracy:true, timeout:15000}
+    {
+    enableHighAccuracy: true,
+    timeout: 30000,
+    maximumAge: 0
+}
   );
 }
 
