@@ -1,0 +1,102 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berbagi Lokasi</title>
+<style>
+body {
+  font-family: Arial;
+  background: #eef2f7;
+  padding: 20px;
+}
+.card {
+  background: white;
+  padding: 25px;
+  border-radius: 15px;
+  max-width: 400px;
+  margin: 30px auto;
+  text-align: center;
+}
+button {
+  background: #1769e0;
+  color: white;
+  border: none;
+  padding: 14px;
+  border-radius: 8px;
+  width: 100%;
+  margin-top: 12px;
+}
+</style>
+</head>
+<body>
+<div class="card">
+<h2>Berbagi Lokasi</h2>
+<p>Lokasi hanya akan diakses setelah kamu memberikan izin.</p>
+
+<button onclick="ambilLokasi()">Izinkan Akses Lokasi</button>
+
+<div id="hasil"></div>
+
+<button id="share" hidden onclick="bagikan()">
+Bagikan Lokasi
+</button>
+</div>
+
+<script>
+let linkMaps = "";
+
+function ambilLokasi() {
+  const hasil = document.getElementById("hasil");
+
+  if (!navigator.geolocation) {
+    hasil.textContent = "Browser tidak mendukung lokasi.";
+    return;
+  }
+
+  hasil.textContent = "Menunggu persetujuan lokasi...";
+
+  navigator.geolocation.getCurrentPosition(
+    function(pos) {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+
+      linkMaps = "https://www.google.com/maps?q=" + lat + "," + lon;
+
+      hasil.innerHTML =
+        "<p>Lokasi berhasil diperoleh!</p>" +
+        "<p>Latitude: " + lat + "</p>" +
+        "<p>Longitude: " + lon + "</p>" +
+        '<a href="' + linkMaps + '" target="_blank">Lihat di Google Maps</a>';
+
+      document.getElementById("share").hidden = false;
+    },
+    function() {
+      hasil.textContent = "Izin lokasi ditolak atau lokasi gagal diperoleh.";
+    },
+    {enableHighAccuracy:true, timeout:15000}
+  );
+}
+
+async function bagikan() {
+  try {
+    if (navigator.share) {
+      await navigator.share({
+        title: "Lokasi saya",
+        text: "Saya membagikan lokasi ini atas persetujuan saya.",
+        url: linkMaps
+      });
+    } else {
+      await navigator.clipboard.writeText(linkMaps);
+      alert("Link lokasi disalin.");
+    }
+  } catch(e) {
+    if (e.name !== "AbortError") {
+      alert("Gagal membagikan lokasi.");
+    }
+  }
+}
+</script>
+</body>
+</html>
