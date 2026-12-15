@@ -3,132 +3,329 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>Berbagi Lokasi</title>
+
 <style>
+* {
+    box-sizing: border-box;
+}
+
 body {
-  font-family: Arial;
-  background: #eef2f7;
-  padding: 20px;
+    font-family: Arial, sans-serif;
+    background: #eef2f9;
+    margin: 0;
+    padding: 20px;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
 }
+
 .card {
-  background: white;
-  padding: 25px;
-  border-radius: 15px;
-  max-width: 400px;
-  margin: 30px auto;
-  text-align: center;
+    background: white;
+    padding: 25px;
+    border-radius: 18px;
+    width: 100%;
+    max-width: 450px;
+    text-align: center;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.06);
 }
+
+h1 {
+    font-size: 28px;
+    margin-bottom: 18px;
+}
+
+p {
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+
 button {
-  background: #1769e0;
-  color: white;
-  border: none;
-  padding: 14px;
-  border-radius: 8px;
-  width: 100%;
-  margin-top: 12px;
+    width: 100%;
+    padding: 15px;
+    margin-top: 12px;
+    border: none;
+    border-radius: 9px;
+    background: #1769e0;
+    color: white;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:disabled {
+    background: #8ba8d5;
+    cursor: not-allowed;
+}
+
+button:active {
+    opacity: 0.8;
+}
+
+.result {
+    margin-top: 20px;
+    padding: 15px;
+    background: #f4f7fc;
+    border-radius: 10px;
+    text-align: left;
+    display: none;
+}
+
+.status {
+    font-weight: bold;
+    margin-top: 15px;
+}
+
+.accuracy {
+    padding: 12px;
+    background: #e8f3ff;
+    border-radius: 8px;
+    margin-top: 12px;
+}
+
+.map-link {
+    display: block;
+    margin-top: 15px;
+    color: #174dcc;
+    font-weight: bold;
+    text-align: center;
+}
+
+.small {
+    color: #666;
+    font-size: 13px;
+    margin-top: 15px;
 }
 </style>
 </head>
+
 <body>
+
 <div class="card">
-<h2>Berbagi Lokasi</h2>
-<p>Lokasi hanya akan diakses setelah kamu memberikan izin.</p>
 
-<button onclick="ambilLokasi()">Izinkan Akses Lokasi</button>
+<h1>Berbagi Lokasi</h1>
 
-<div id="hasil"></div>
+<p>
+Lokasi hanya akan diakses setelah kamu memberikan izin.
+</p>
 
-<button id="share" hidden onclick="bagikan()">
+<button id="lokasiBtn" onclick="ambilLokasi()">
+Izinkan Akses Lokasi
+</button>
+
+<div class="status" id="status">
+Belum ada lokasi yang diambil.
+</div>
+
+<div class="result" id="hasil">
+
+<p>
+<strong>Latitude:</strong>
+<br>
+<span id="latitude">-</span>
+</p>
+
+<p>
+<strong>Longitude:</strong>
+<br>
+<span id="longitude">-</span>
+</p>
+
+<div class="accuracy">
+<strong>Akurasi GPS:</strong>
+<br>
+<span id="akurasi">-</span>
+</div>
+
+<p id="peringatan"></p>
+
+<a id="googleMaps" class="map-link"
+target="_blank" rel="noopener">
+Lihat di Google Maps
+</a>
+
+<button onclick="bagikanLokasi()">
 Bagikan Lokasi
 </button>
+
+</div>
+
+<p class="small">
+Lokasi hanya dibagikan atas persetujuan pengguna.
+</p>
+
 </div>
 
 <script>
-let linkMaps = "";
 
+let linkMaps = "";
+let koordinat = null;
 
 function ambilLokasi() {
+
+    const tombol = document.getElementById("lokasiBtn");
+    const status = document.getElementById("status");
     const hasil = document.getElementById("hasil");
 
     if (!navigator.geolocation) {
-        hasil.textContent = "Browser tidak mendukung GPS.";
+        status.textContent =
+        "Browser tidak mendukung GPS.";
         return;
     }
 
-    hasil.textContent = "Mencari lokasi GPS terbaik...";
+    tombol.disabled = true;
+    tombol.textContent = "Mencari lokasi...";
+    status.textContent =
+    "Sedang mencari lokasi GPS. Mohon tunggu...";
 
-    let posisiTerbaik = null;
-    let watchId = null;
-    let timer = null;
-    let selesai = false;
+    hasil.style.display = "none";
 
-    function hentikan() {
-        if (selesai) return;
-        selesai = true;
+    navigator.geolocation.getCurrentPosition(
 
-        if (watchId !== null) {
-            navigator.geolocation.clearWatch(watchId);
-        }
-
-        clearTimeout(timer);
-
-        if (!posisiTerbaik) {
-            hasil.textContent =
-                "Lokasi gagal diperoleh. Periksa GPS dan izin lokasi.";
-            return;
-        }
-
-        const lat = posisiTerbaik.coords.latitude;
-        const lon = posisiTerbaik.coords.longitude;
-        const akurasi = posisiTerbaik.coords.accuracy;
-
-        linkMaps =
-            "https://www.google.com/maps?q=" + lat + "," + lon;
-
-        hasil.innerHTML =
-            "<p>Lokasi berhasil diperoleh!</p>" +
-            "<p>Latitude: " + lat + "</p>" +
-            "<p>Longitude: " + lon + "</p>" +
-            "<p>Akurasi GPS: ±" +
-            Math.round(akurasi) + " meter</p>" +
-            '<p><a href="' + linkMaps +
-            '" target="_blank">Lihat di Google Maps</a></p>';
-
-        document.getElementById("share").hidden = false;
-    }
-
-    watchId = navigator.geolocation.watchPosition(
         function(pos) {
-            if (selesai) return;
 
-            if (
-                !posisiTerbaik ||
-                pos.coords.accuracy <
-                posisiTerbaik.coords.accuracy
-            ) {
-                posisiTerbaik = pos;
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+            const akurasi = pos.coords.accuracy;
+
+            koordinat = {
+                lat: lat,
+                lon: lon,
+                akurasi: akurasi
+            };
+
+            linkMaps =
+            "https://www.google.com/maps?q=" +
+            lat + "," + lon;
+
+            document.getElementById("latitude")
+            .textContent = lat;
+
+            document.getElementById("longitude")
+            .textContent = lon;
+
+            document.getElementById("akurasi")
+            .textContent =
+            "± " + Math.round(akurasi) + " meter";
+
+            const peringatan =
+            document.getElementById("peringatan");
+
+            if (akurasi <= 20) {
+                peringatan.textContent =
+                "Lokasi GPS cukup akurat.";
+                peringatan.style.color = "green";
+
+            } else if (akurasi <= 100) {
+                peringatan.textContent =
+                "Akurasi sedang. Coba lagi untuk hasil lebih baik.";
+                peringatan.style.color = "#b77900";
+
+            } else {
+                peringatan.textContent =
+                "Lokasi kurang akurat. Aktifkan GPS presisi tinggi dan coba lagi.";
+                peringatan.style.color = "red";
             }
 
-            hasil.textContent =
-                "Mencari GPS... Akurasi terbaik: ±" +
-                Math.round(posisiTerbaik.coords.accuracy) +
-                " meter";
+            document.getElementById("googleMaps").href =
+            linkMaps;
 
-            if (pos.coords.accuracy <= 15) {
-                hentikan();
-            }
+            hasil.style.display = "block";
+
+            status.textContent =
+            "Lokasi berhasil diperoleh!";
+
+            tombol.disabled = false;
+            tombol.textContent = "Ambil Lokasi Kembali";
+
         },
 
         function(error) {
-            if (!selesai) {
-                hentikan();
+
+            let pesan = "";
+
+            switch(error.code) {
+
+                case error.PERMISSION_DENIED:
+                    pesan =
+                    "Izin lokasi ditolak. Periksa izin lokasi browser.";
+                    break;
+
+                case error.POSITION_UNAVAILABLE:
+                    pesan =
+                    "Lokasi tidak tersedia. Periksa GPS perangkat.";
+                    break;
+
+                case error.TIMEOUT:
+                    pesan =
+                    "Waktu pencarian habis. Silakan coba kembali.";
+                    break;
+
+                default:
+                    pesan =
+                    "Terjadi kesalahan saat mengambil lokasi.";
             }
+
+            status.textContent = pesan;
+
+            tombol.disabled = false;
+            tombol.textContent = "Coba Lagi";
         },
 
         {
             enableHighAccuracy: true,
-            maximumAge: 0,
-            timeout: 60000
+            timeout: 60000,
+            maximumAge: 0
         }
+
     );
+}
+
+
+async function bagikanLokasi() {
+
+    if (!koordinat) {
+        alert("Ambil lokasi terlebih dahulu.");
+        return;
+    }
+
+    try {
+
+        if (navigator.share) {
+
+            await navigator.share({
+
+                title: "Lokasi Saya",
+
+                text:
+                "Saya membagikan lokasi ini atas persetujuan saya.",
+
+                url: linkMaps
+
+            });
+
+        } else {
+
+            await navigator.clipboard.writeText(linkMaps);
+
+            alert("Link lokasi berhasil disalin.");
+
+        }
+
+    } catch(error) {
+
+        if (error.name !== "AbortError") {
+            alert("Gagal membagikan lokasi.");
+        }
+
+    }
+
+}
+
+</script>
+
+</body>
+</html>
+
