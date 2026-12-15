@@ -47,60 +47,88 @@ Bagikan Lokasi
 <script>
 let linkMaps = "";
 
+
 function ambilLokasi() {
-  const hasil = document.getElementById("hasil");
+    const hasil = document.getElementById("hasil");
 
-  if (!navigator.geolocation) {
-    hasil.textContent = "Browser tidak mendukung lokasi.";
-    return;
-  }
-
-  hasil.textContent = "Menunggu persetujuan lokasi...";
-
-  navigator.geolocation.getCurrentPosition(
-    function(pos) {
-      const lat = pos.coords.latitude;
-      const lon = pos.coords.longitude;
-
-      linkMaps = "https://www.google.com/maps?q=" + lat + "," + lon;
-
-      hasil.innerHTML =
-        "<p>Lokasi berhasil diperoleh!</p>" +
-        "<p>Latitude: " + lat + "</p>" +
-        "<p>Longitude: " + lon + "</p>" +
-        '<a href="' + linkMaps + '" target="_blank">Lihat di Google Maps</a>';
-
-      document.getElementById("share").hidden = false;
-    },
-    function() {
-      hasil.textContent = "Izin lokasi ditolak atau lokasi gagal diperoleh.";
-    },
-    {
-    enableHighAccuracy: true,
-    timeout: 30000,
-    maximumAge: 0
-}
-  );
-}
-
-async function bagikan() {
-  try {
-    if (navigator.share) {
-      await navigator.share({
-        title: "Lokasi saya",
-        text: "Saya membagikan lokasi ini atas persetujuan saya.",
-        url: linkMaps
-      });
-    } else {
-      await navigator.clipboard.writeText(linkMaps);
-      alert("Link lokasi disalin.");
+    if (!navigator.geolocation) {
+        hasil.textContent = "Browser tidak mendukung GPS.";
+        return;
     }
-  } catch(e) {
-    if (e.name !== "AbortError") {
-      alert("Gagal membagikan lokasi.");
+
+    hasil.textContent = "Mencari lokasi GPS terbaik...";
+
+    let posisiTerbaik = null;
+    let watchId = null;
+    let timer = null;
+    let selesai = false;
+
+    function hentikan() {
+        if (selesai) return;
+        selesai = true;
+
+        if (watchId !== null) {
+            navigator.geolocation.clearWatch(watchId);
+        }
+
+        clearTimeout(timer);
+
+        if (!posisiTerbaik) {
+            hasil.textContent =
+                "Lokasi gagal diperoleh. Periksa GPS dan izin lokasi.";
+            return;
+        }
+
+        const lat = posisiTerbaik.coords.latitude;
+        const lon = posisiTerbaik.coords.longitude;
+        const akurasi = posisiTerbaik.coords.accuracy;
+
+        linkMaps =
+            "https://www.google.com/maps?q=" + lat + "," + lon;
+
+        hasil.innerHTML =
+            "<p>Lokasi berhasil diperoleh!</p>" +
+            "<p>Latitude: " + lat + "</p>" +
+            "<p>Longitude: " + lon + "</p>" +
+            "<p>Akurasi GPS: ±" +
+            Math.round(akurasi) + " meter</p>" +
+            '<p><a href="' + linkMaps +
+            '" target="_blank">Lihat di Google Maps</a></p>';
+
+        document.getElementById("share").hidden = false;
     }
-  }
-}
-</script>
-</body>
-</html>
+
+    watchId = navigator.geolocation.watchPosition(
+        function(pos) {
+            if (selesai) return;
+
+            if (
+                !posisiTerbaik ||
+                pos.coords.accuracy <
+                posisiTerbaik.coords.accuracy
+            ) {
+                posisiTerbaik = pos;
+            }
+
+            hasil.textContent =
+                "Mencari GPS... Akurasi terbaik: ±" +
+                Math.round(posisiTerbaik.coords.accuracy) +
+                " meter";
+
+            if (pos.coords.accuracy <= 15) {
+                hentikan();
+            }
+        },
+
+        function(error) {
+            if (!selesai) {
+                hentikan();
+            }
+        },
+
+        {
+            enableHighAccuracy: true,
+            maximumAge: 0,
+            timeout: 60000
+        }
+    );
